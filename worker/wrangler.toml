@@ -1,0 +1,17 @@
+name = "ttrack-avisos"
+main = "src/index.js"
+compatibility_date = "2025-01-01"
+
+# Preencha o id depois de rodar: npx wrangler kv namespace create SUBS
+[[kv_namespaces]]
+binding = "SUBS"
+id = "COLE_AQUI_O_ID_DO_KV"
+
+[triggers]
+crons = ["*/5 * * * *"]
+
+[vars]
+ALLOWED_ORIGIN = "https://arthurpelegrinoi6.github.io"
+VAPID_SUBJECT = "mailto:avisos@example.com"
+# chave pública gerada por scripts/gerar-chaves-vapid.mjs (a privada vai como secret)
+VAPID_PUBLIC_KEY = ""

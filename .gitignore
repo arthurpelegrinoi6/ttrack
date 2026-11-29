@@ -1,0 +1,4 @@
+node_modules/
+testes/prints/_*
+.DS_Store
+node_modules/

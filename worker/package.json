@@ -1,0 +1,3 @@
+{ "name": "ttrack-avisos", "private": true, "type": "module", "version": "1.0.0",
+  "scripts": { "test": "node --test test/worker.test.mjs", "dev": "wrangler dev", "deploy": "wrangler deploy", "vapid": "node scripts/gerar-chaves-vapid.mjs" },
+  "devDependencies": { "wrangler": "^4" } }

@@ -1,0 +1,10 @@
+import { chromium } from 'playwright';
+const b = await chromium.launch();
+const ctx = await b.newContext({ viewport:{width:390,height:844}, deviceScaleFactor:2, locale:'pt-BR', serviceWorkers:'block' });
+const p = await ctx.newPage();
+const errs=[]; p.on('console',m=>{ if(['error','warning'].includes(m.type())) errs.push(m.text())}); p.on('pageerror',e=>errs.push('PAGEERR '+e.message));
+await p.goto('http://localhost:8123/?demo=1');
+await p.waitForTimeout(800);
+await p.screenshot({path:'prints/_smoke-hoje.png', fullPage:true});
+console.log(errs);
+await b.close();
