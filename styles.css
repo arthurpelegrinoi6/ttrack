@@ -291,9 +291,9 @@ h2 { font-size: 24px; font-weight: 800; line-height: 1; letter-spacing: -.02em; 
 .onb1 { position: relative; min-height: 100dvh; background: #181515; color: #fff; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; }
 .onb1 .hero-img.o1 { object-position: 62% 30%; }
 .shade1 { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(24,21,21,.5) 0%, rgba(24,21,21,0) 25%, rgba(24,21,21,.2) 45%, rgba(24,21,21,.92) 78%, #181515 100%); }
-.o1-top { position: absolute; top: calc(56px + env(safe-area-inset-top)); left: 24px; right: 24px; display: flex; justify-content: center; align-items: center; }
-.logo.lg { font-size: 24px; padding-left: .3em; }
-.lang-t { position: absolute; right: 0; top: -24px; display: flex; border: 1px solid rgba(255,255,255,.5); border-radius: 4px; overflow: hidden; }
+.o1-top { position: absolute; top: calc(48px + env(safe-area-inset-top)); left: 24px; right: 24px; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.logo.lg { font-size: 24px; }
+.lang-t { display: flex; flex-shrink: 0; border: 1px solid rgba(255,255,255,.5); border-radius: 4px; overflow: hidden; }
 .lang-t button { padding: 6px 10px; font-size: 12px; font-weight: 700; color: #fff; text-align: center; background: rgba(24,21,21,.35); }
 .lang-t button.on { background: #fff; color: var(--ink); }
 .o1-b { position: relative; padding: 0 24px calc(34px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 20px; }
