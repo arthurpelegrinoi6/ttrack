@@ -8,11 +8,25 @@ App web instalável (PWA) em HTML, CSS e JS puro, sem framework. Dados só no ap
 
 No iPhone: abrir o endereço no Safari, Compartilhar, Adicionar à Tela de Início.
 
+## No ar
+- App: https://arthurpelegrinoi6.github.io/ttrack/ (GitHub Pages: push na `main` = produção)
+- Avisos: https://ttrack-avisos.ttrack-app.workers.dev (Cloudflare Worker, ver `worker/README.md`)
+- Documentação completa do projeto (decisões, passo a passo, histórico de versões): `~/Documents/TTrack/docs/06-app-v1.md`
+
+## Publicar um ajuste
+1. Prévia: `scripts/montar-previa.sh <pasta>` e publicar no mesmo artefato; esperar o "aprovado".
+2. Subir `VERSAO` no `sw.js`.
+3. Commit e push; conferir no ar em 390 px e 1440 px.
+
+## Aviso de teste
+    cd worker && node scripts/aviso-teste.mjs   # manda um aviso agora para os aparelhos inscritos
+
 ## Estrutura
 - `index.html`, `styles.css`, `js/app.js` (telas), `js/pk.js` (curva e agenda), `js/i18n.js` (PT/EN), `js/store.js` (dados e cópia), `js/demo.js`
 - `sw.js`: service worker (rede primeiro, cópia offline, avisos). **Suba `VERSAO` a cada publicação.**
 - `config.js`: `PUSH_API` e `VAPID_PUBLIC_KEY` (vazios = app sem avisos, o botão nem aparece)
 - `worker/`: servidor de avisos (Cloudflare Worker), ver `worker/README.md`
+- `scripts/montar-previa.sh`: monta a cópia do app para a prévia do Artefato
 - `testes/`: `e2e.mjs` (Playwright, prints em `testes/prints/`) e `icones.mjs` (gera os PNG dos ícones)
 
 ## Curva estimada (como funciona)
