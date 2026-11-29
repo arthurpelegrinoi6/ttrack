@@ -5,13 +5,13 @@ compatibility_date = "2025-01-01"
 # Preencha o id depois de rodar: npx wrangler kv namespace create SUBS
 [[kv_namespaces]]
 binding = "SUBS"
-id = "COLE_AQUI_O_ID_DO_KV"
+id = "72ef143bd6b6495d9a6b5eb82af6e286"
 
 [triggers]
 crons = ["*/5 * * * *"]
 
 [vars]
 ALLOWED_ORIGIN = "https://arthurpelegrinoi6.github.io"
-VAPID_SUBJECT = "mailto:avisos@example.com"
+VAPID_SUBJECT = "https://arthurpelegrinoi6.github.io/ttrack/"
 # chave pública gerada por scripts/gerar-chaves-vapid.mjs (a privada vai como secret)
-VAPID_PUBLIC_KEY = ""
+VAPID_PUBLIC_KEY = "BIit_7Le4hg_Iu-fTzzMqSRaphZ8LSiLgQempIKKLT2Go3anScgdcoGH-ApX1ASTVicIu6RymI9jmbLZh3j4Yw8"

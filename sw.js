@@ -1,6 +1,6 @@
 // Service worker do T-Track: rede primeiro, cópia offline como reserva; avisos por Web Push.
 // Suba a VERSAO a cada publicação: o app recarrega sozinho quando há versão nova.
-const VERSAO = 'ttrack-v1';
+const VERSAO = 'ttrack-v2';
 const CACHE = VERSAO;
 const PRECACHE = [
   './', './index.html', './styles.css', './config.js', './manifest.webmanifest',
