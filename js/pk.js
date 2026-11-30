@@ -26,7 +26,14 @@ export const ESTERS = {
   enanthate: { t: 4.5, abs: 0.8 },
   propionate: { t: 0.8, abs: 0.35 },
   undecanoate: { t: 33.9, abs: 2.0 },
+  // mistura de 4 ésteres (Durateston / Sustanon 250): por mL, 30 mg propionato, 60 fenilpropionato,
+  // 60 isocaproato e 100 decanoato. Meias-vidas aproximadas, só para a forma da curva.
+  blend: { t: 7.5, abs: 1.0, mix: [
+    { f: 30 / 250, t: 0.8, abs: 0.35 }, { f: 60 / 250, t: 2.5, abs: 0.6 },
+    { f: 60 / 250, t: 3.1, abs: 0.7 }, { f: 100 / 250, t: 7.5, abs: 1.0 }] },
 };
+// sem dose informada ainda, a curva usa uma quantidade relativa (a forma não depende dela)
+export const REL_MG = 100;
 
 export function esterParams(p) {
   if (p && ESTERS[p.ester]) return ESTERS[p.ester];
@@ -34,8 +41,10 @@ export function esterParams(p) {
   return { t, abs: Math.min(2, Math.max(0.3, t / 8)) };
 }
 
-export function bateman(tDays, dose, { t, abs }) {
+export function bateman(tDays, dose, params) {
   if (tDays <= 0) return 0;
+  if (params.mix) return params.mix.reduce((acc, c) => acc + bateman(tDays, dose * c.f, c), 0);
+  const { t, abs } = params;
   const ke = Math.LN2 / t;
   let ka = Math.LN2 / abs;
   if (Math.abs(ka - ke) < 1e-6) ka *= 1.001;
@@ -115,7 +124,7 @@ function backfill(protocol, firstDoneT, params) {
   const limit = firstDoneT - 6 * params.t * DAY;
   let guard = 0;
   while (atTime(day, protocol.time) > limit && guard++ < 60) {
-    out.push({ t: atTime(day, protocol.time), mg: protocol.doseMg });
+    out.push({ t: atTime(day, protocol.time), mg: protocol.doseMg || REL_MG });
     day = nextSlotDay(day, protocol.freq, -1);
   }
   return out;
@@ -129,9 +138,9 @@ export function buildModel(state, now = Date.now()) {
   const list = [];
   if (done.length) {
     list.push(...backfill(p, done[0].t, params));
-    done.forEach((d) => list.push({ t: d.t, mg: d.mg }));
+    done.forEach((d) => list.push({ t: d.t, mg: d.mg || p.doseMg || REL_MG }));
   }
-  const planned = plannedSlots(p, state.doses, now).map((t) => ({ t: Math.max(t, now), mg: p.doseMg, planned: true }));
+  const planned = plannedSlots(p, state.doses, now).map((t) => ({ t: Math.max(t, now), mg: p.doseMg || REL_MG, planned: true }));
   // sem nenhum registro não há curva
   const hasData = done.length > 0;
   if (hasData) list.push(...planned);

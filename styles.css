@@ -40,7 +40,7 @@ h2 { font-size: 24px; font-weight: 800; line-height: 1; letter-spacing: -.02em; 
 
 /* Hoje: foto grande com o número */
 .hero { position: relative; height: calc(430px + env(safe-area-inset-top)); color: #fff; overflow: hidden; }
-.hero-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 60% 20%; }
+.hero-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 12%; }
 .hero-shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(24,21,21,.55) 0%, rgba(24,21,21,0) 22%, rgba(24,21,21,0) 42%, rgba(24,21,21,.82) 100%); }
 .hero-top { position: absolute; top: calc(48px + env(safe-area-inset-top)); left: 24px; right: 24px; display: flex; justify-content: space-between; align-items: center; }
 .hero-brand { display: flex; flex-direction: column; gap: 6px; }
@@ -289,7 +289,7 @@ h2 { font-size: 24px; font-weight: 800; line-height: 1; letter-spacing: -.02em; 
 /* Primeira abertura */
 .onb-app { background: var(--bg); }
 .onb1 { position: relative; min-height: 100dvh; background: #181515; color: #fff; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; }
-.onb1 .hero-img.o1 { object-position: 62% 30%; }
+.onb1 .hero-img.o1 { inset: auto; top: -6%; left: 0; width: 100%; height: 106%; object-position: 50% 0; }
 .shade1 { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(24,21,21,.5) 0%, rgba(24,21,21,0) 25%, rgba(24,21,21,.2) 45%, rgba(24,21,21,.92) 78%, #181515 100%); }
 .o1-top { position: absolute; top: calc(48px + env(safe-area-inset-top)); left: 24px; right: 24px; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .logo.lg { font-size: 24px; }
@@ -298,6 +298,7 @@ h2 { font-size: 24px; font-weight: 800; line-height: 1; letter-spacing: -.02em; 
 .lang-t button.on { background: #fff; color: var(--ink); }
 .o1-b { position: relative; padding: 0 24px calc(34px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 20px; }
 .o1-b h1 { font-size: 46px; line-height: .92; }
+@media (max-height: 720px) { .o1-b h1 { font-size: 38px; } .o1-b { gap: 16px; } }
 .o1-b p { font-size: 16px; line-height: 1.45; color: #ddd6cf; }
 .o1-b .btn { margin-top: 6px; }
 .o1-b .o1-note { font-size: 13px; text-align: center; color: #fff; font-weight: 700; padding: 8px 0 0; }
@@ -350,3 +351,13 @@ h2 { font-size: 24px; font-weight: 800; line-height: 1; letter-spacing: -.02em; 
 .rep-bar .btn-sm { padding: 0 12px; font-size: 12px; }
 .logo { white-space: nowrap; }
 .f2 > .fld { justify-content: flex-end; }
+
+/* primeira abertura em 3 toques */
+.picks { display: flex; flex-direction: column; gap: 10px; }
+.pick { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; min-height: 56px; padding: 14px 18px; border: 1px solid var(--field); border-radius: 4px; background: #fff; text-align: left; color: var(--ink); }
+.pick b { font-size: 17px; font-weight: 700; }
+.pick small { font-size: 13px; color: var(--mute); }
+.pick.on { background: var(--ink); border-color: var(--ink); color: #fff; }
+.pick.on small { color: #d8d2cc; }
+.rem-time { font: inherit; font-weight: 700; color: var(--ink); border: 1px solid var(--field); border-radius: 4px; padding: 4px 8px; background: #fff; }
+.ask-ml .inp-u input { font-size: 28px; font-weight: 800; }

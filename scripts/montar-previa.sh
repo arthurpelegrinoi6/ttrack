@@ -1,7 +1,7 @@
 #!/bin/bash
 # Monta a cópia do app usada na prévia do Artefato (sempre o MESMO link:
 # https://claude.ai/artifact/KF6AT3pkqHqJjKdbNB4BnP).
-# Diferenças em relação ao app: modo demonstração sempre ligado e index.html sem
+# Diferenças em relação ao app: modo demonstração ligado (link com #inicio abre a primeira abertura) e index.html sem
 # doctype (o Artefato monta o esqueleto da página). Service worker e avisos não
 # funcionam dentro do Artefato; isso só se testa no app instalado.
 # Uso: scripts/montar-previa.sh [pasta de saída]   (padrão: /tmp/ttrack-previa)
@@ -11,7 +11,8 @@ OUT="${1:-/tmp/ttrack-previa}"
 rm -rf "$OUT"; mkdir -p "$OUT"
 cd "$APP"; cp -R js fonts icons img styles.css config.js manifest.webmanifest "$OUT/"
 cd "$OUT"
-sed -i '' "s#^export const isDemo = .*#export const isDemo = true;#" js/store.js
+# Modo demonstração ligado, menos com #inicio no fim do link (mostra a primeira abertura, vazia).
+sed -i '' "s#^export const isDemo = .*#export const isDemo = location.hash !== '\\#inicio';#" js/store.js
 sed -i '' "s#new URLSearchParams(location.search).get('lang')#null#" js/app.js
 cat > index.html <<'HTML'
 <title>T-Track</title>
