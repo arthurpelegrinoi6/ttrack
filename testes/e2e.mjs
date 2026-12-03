@@ -48,7 +48,7 @@ const hn=await p.textContent('.hero-num'); ok(/6[0-9]{2}|[0-9]{3}/.test(hn)&&!hn
 // Você
 await p.click('[data-a="tab"][data-tab="voce"]'); await p.waitForTimeout(200); await S(p,'12-voce');
 await p.click('[data-a="sheet"][data-s="lang"]'); await p.click('[data-a="setLang"][data-v="en"]'); await p.waitForTimeout(200);
-ok((await p.textContent('.set-row >> nth=0')).includes('Report'),'inglês');
+ok((await p.textContent('.set-row[data-a="report"]')).includes('Report'),'inglês');
 await p.click('[data-a="sheet"][data-s="unit"]'); await p.click('[data-a="unitPick"][data-v="nmol"]'); await p.waitForTimeout(200);
 await S(p,'13-voce-en-nmol');
 await p.click('[data-a="tab"][data-tab="exames"]'); await S(p,'14-exames-en-nmol');

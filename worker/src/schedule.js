@@ -28,7 +28,9 @@ export function dueNow(sched, nowMs) {
   const p = localParts(nowMs, sched.tz);
   const [h, m] = sched.time.split(':').map(Number);
   const at = h * 60 + m;
-  if (p.minutes >= at && p.minutes < at + WINDOW_MIN && ruleHits(sched.rule, p)) return { kind: 'dose', key: p.key + ':dose' };
+  if (sched.until && p.key > sched.until) return null; // TPC terminou
+  const kind = sched.kind === 'med' ? 'med' : 'dose';
+  if (p.minutes >= at && p.minutes < at + WINDOW_MIN && ruleHits(sched.rule, p)) return { kind, key: p.key + ':' + kind };
   if (sched.eve && p.minutes >= 1200 && p.minutes < 1200 + WINDOW_MIN) {
     const tom = addDay(p, 1);
     if (ruleHits(sched.rule, tom)) return { kind: 'eve', key: p.key + ':eve' };
@@ -41,6 +43,8 @@ export function validSchedule(s) {
   try { new Intl.DateTimeFormat('en', { timeZone: s.tz }); } catch (e) { return false; }
   const [h, m] = s.time.split(':').map(Number);
   if (h > 23 || m > 59) return false;
+  if (s.kind != null && s.kind !== 'dose' && s.kind !== 'med') return false;
+  if (s.until != null && !/^\d{4}-\d{2}-\d{2}$/.test(s.until)) return false;
   const r = s.rule;
   if (r.type === 'days') return Array.isArray(r.days) && r.days.length > 0 && r.days.length <= 7 && r.days.every((d) => Number.isInteger(d) && d >= 0 && d <= 6);
   if (r.type === 'every') return Number.isInteger(r.n) && r.n >= 1 && r.n <= 60 && /^\d{4}-\d{2}-\d{2}$/.test(r.from || '');
@@ -48,6 +52,6 @@ export function validSchedule(s) {
 }
 
 export const TEXTS = {
-  pt: { dose: 'Hora da sua aplicação', eve: 'Amanhã é dia da sua aplicação' },
-  en: { dose: 'Time for your dose', eve: 'Your dose is tomorrow' },
+  pt: { dose: 'Hora da sua aplicação', eve: 'Amanhã é dia da sua aplicação', med: 'Hora do seu remédio' },
+  en: { dose: 'Time for your dose', eve: 'Your dose is tomorrow', med: 'Time for your medication' },
 };

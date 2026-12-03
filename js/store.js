@@ -1,6 +1,7 @@
 // Dados só neste aparelho (localStorage). Nada sai daqui sem o usuário pedir (cópia de segurança).
 export const VERSION = 1;
 export const isDemo = new URLSearchParams(location.search).get('demo') === '1';
+export const isDemoTpc = new URLSearchParams(location.search).get('tpc') === '1'; // exemplo já em TPC: ?demo=1&tpc=1
 const KEY = isDemo ? 'ttrack.demo.v1' : 'ttrack.v1';
 
 export const defaults = () => ({
@@ -16,6 +17,8 @@ export const defaults = () => ({
   exams: [],           // { id, date, total:{v,min,max}, free:{v,unit,min,max}, e2:{...}, hct:{...}, psa:{...} }
   examEveryWeeks: 12,
   push: { id: null, enabled: false },
+  tpc: null,           // { meds, other, start, weeks, last, time, taken: { 'YYYY-MM-DD': true } }
+  tpcPast: [],         // TPCs encerradas
 });
 
 export const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
@@ -45,6 +48,9 @@ export function normalize(s) {
   out.push = Object.assign(defaults().push, out.push || {});
   if (!Array.isArray(out.doses)) out.doses = [];
   if (!Array.isArray(out.exams)) out.exams = [];
+  if (!Array.isArray(out.tpcPast)) out.tpcPast = [];
+  if (out.tpc && !(out.tpc.start && out.tpc.last && out.tpc.weeks > 0 && Array.isArray(out.tpc.meds))) out.tpc = null;
+  if (out.tpc) out.tpc.taken = out.tpc.taken || {};
   if (!out.checkins || typeof out.checkins !== 'object') out.checkins = {};
   return out;
 }

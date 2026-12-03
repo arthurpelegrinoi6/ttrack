@@ -130,7 +130,7 @@ function backfill(protocol, firstDoneT, params) {
   return out;
 }
 
-export function buildModel(state, now = Date.now()) {
+export function buildModel(state, now = Date.now(), opts = {}) {
   const p = state.protocol;
   if (!p) return null;
   const params = esterParams(p);
@@ -143,7 +143,7 @@ export function buildModel(state, now = Date.now()) {
   const planned = plannedSlots(p, state.doses, now).map((t) => ({ t: Math.max(t, now), mg: p.doseMg || REL_MG, planned: true }));
   // sem nenhum registro não há curva
   const hasData = done.length > 0;
-  if (hasData) list.push(...planned);
+  if (hasData && !opts.noPlanned) list.push(...planned);
   const raw = (t) => {
     let s = 0;
     for (const d of list) {

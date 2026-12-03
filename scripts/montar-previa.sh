@@ -14,6 +14,8 @@ cd "$OUT"
 # Modo demonstração ligado, menos com #inicio no fim do link (mostra a primeira abertura, vazia).
 sed -i '' "s#^export const isDemo = .*#export const isDemo = location.hash !== '\\#inicio';#" js/store.js
 sed -i '' "s#new URLSearchParams(location.search).get('lang')#null#" js/app.js
+# PREVIA_TPC=1 abre a prévia já no modo TPC (semana 3 de 6).
+if [ "$PREVIA_TPC" = "1" ]; then sed -i '' "s#^export const isDemoTpc = .*#export const isDemoTpc = true;#" js/store.js; fi
 cat > index.html <<'HTML'
 <title>T-Track</title>
 <meta name="claude:viewport-fit-sides" content="cover">

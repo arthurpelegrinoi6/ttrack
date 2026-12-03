@@ -3,7 +3,8 @@ import {
   DAY, HOUR, esterParams, buildModel, series, status, crossCheckins, nextSlot, plannedSlots, maxGapDays,
   dayStart, addDays, ymd, parseYmd, atTime, daysBetween, toNg, fromNg, mlFor, nextSlotDay,
 } from './pk.js';
-import { load, save, wipe, defaults, uid, exportJson, parseBackup, isDemo } from './store.js';
+import { TPC_MEDS, tpcModel, tpcProgress, tpcWeeks, roundRange } from './tpc.js';
+import { load, save, wipe, defaults, uid, exportJson, parseBackup, isDemo, isDemoTpc } from './store.js';
 import { setLang, t, LANG, resolveLang, fmtNum, parseNum, fmtLevel, dateShort, dateLong, weekdayName, weekdayInitial, monthName, monthShort, dayWord, fmtTime, siteLong, siteShort, SITES } from './i18n.js';
 
 const C = window.TTRACK_CONFIG || {};
@@ -75,7 +76,7 @@ function monthStats(monthStartMs) {
   const done = inM.filter((x) => x.status === 'done').length;
   const skipped = inM.filter((x) => x.status === 'skipped').length;
   let planned = [];
-  if (S.protocol && end > now() - DAY) {
+  if (S.protocol && !S.tpc && end > now() - DAY) {
     const horizon = Math.ceil((end - now()) / DAY) + 2;
     planned = plannedSlots(S.protocol, S.doses, now(), horizon).filter((tt) => tt >= start && tt < end);
   }
@@ -120,7 +121,7 @@ function nextExamInfo() {
   const target = addDays(parseYmd(last.date), S.examEveryWeeks * 7);
   const from = Math.max(target, dayStart(now()));
   let day = from;
-  if (S.protocol) {
+  if (S.protocol && !S.tpc) {
     const slots = plannedSlots(S.protocol, S.doses, now(), Math.ceil((from - now()) / DAY) + 21);
     const hit = slots.find((tt) => dayStart(tt) >= from);
     if (hit) day = dayStart(hit);
@@ -131,8 +132,8 @@ function nextExamInfo() {
 // ---------- modelo ----------
 let _model = null, _modelKey = '';
 function model() {
-  const key = S.doses.length + ':' + S.exams.length + ':' + JSON.stringify(S.protocol) + ':' + Math.floor(now() / 600000) + ':' + S.doses.map((d) => d.t + d.status).join(',').length;
-  if (key !== _modelKey) { _model = S.protocol ? buildModel(S, now()) : null; _modelKey = key; }
+  const key = S.doses.length + ':' + S.exams.length + ':' + JSON.stringify(S.protocol) + ':' + !!S.tpc + ':' + Math.floor(now() / 600000) + ':' + S.doses.map((d) => d.t + d.status).join(',').length;
+  if (key !== _modelKey) { _model = S.protocol ? buildModel(S, now(), { noPlanned: !!S.tpc }) : null; _modelKey = key; }
   return _model;
 }
 const invalidate = () => { _modelKey = ''; };
@@ -158,7 +159,7 @@ function curveSvg(m, opts = {}) {
     const x = X(d.t) - 2.5;
     ticks += d.status === 'done' ? `<rect x="${x.toFixed(1)}" y="${base - 4}" width="5" height="8" fill="var(--blue)"/>` : d.status === 'skipped' ? `<rect x="${x.toFixed(1)}" y="${base - 4}" width="5" height="8" fill="none" stroke="#b64a3a" stroke-opacity=".8"/>` : '';
   });
-  plannedSlots(S.protocol, S.doses, n, fwd).forEach((tt) => {
+  (S.tpc ? [] : plannedSlots(S.protocol, S.doses, n, fwd)).forEach((tt) => {
     const x = X(Math.max(tt, n)) - 2.5;
     ticks += `<rect x="${x.toFixed(1)}" y="${base - 4}" width="5" height="8" fill="none" stroke="#1f1c1c" stroke-opacity=".5"/>`;
   });
@@ -178,7 +179,95 @@ function statusText(st) {
   return t('st_' + st.code) + tail;
 }
 
+const checkinRows = (ck) => METRICS.map((k) => `<div class="ck-row"><span class="ck-label">${esc(t('m_' + k))}</span><div class="segs">${[1, 2, 3, 4, 5].map((i) => `<button class="seg ${ck[k] >= i ? 'on' : ''}" data-a="checkin" data-m="${k}" data-v="${i}" aria-label="${esc(t('m_' + k) + ' ' + t('noteOf', { n: i }))}" aria-pressed="${ck[k] === i}"></button>`).join('')}</div></div>`).join('');
+
+// ---------- modo TPC ----------
+const medNames = (T) => T.meds.map((k) => (k === 'other' ? T.other || t('medGeneric') : t('med_' + k + '_s'))).join(' + ');
+const cap1 = (x) => x.charAt(0).toUpperCase() + x.slice(1);
+const tpcWeeksText = (n) => (n === 1 ? t('tpcWeeks1') : t('tpcWeeksN', { n }));
+const fmtRange = (r) => roundRange(r).map((v) => fmtLevel(v, S.unit, false)).join('–');
+const tpcLabel = (T, pr) => (pr.pending ? t('tpcStarts', { d: dateShort(parseYmd(T.start)) }) : pr.done ? t('tpcAfter', { b: T.weeks }) : t('tpcWeekOf', { a: pr.week, b: T.weeks }));
+const tpcTakenN = (T) => Object.keys(T.taken).filter((k) => k >= T.start).length;
+
+function viewHojeTpc() {
+  const T = S.tpc, n = now();
+  const pr = tpcProgress(T, n), tm = tpcModel(S, n);
+  const ph = tm.phase(n);
+  const initial = (S.name || '').trim().charAt(0).toUpperCase();
+  const ck = S.checkins[todayKey()] || {};
+  const done4 = METRICS.every((k) => ck[k]);
+  const hero = `<header class="hero">
+    <img src="img/hero.jpg" alt="" class="hero-img"><div class="hero-shade"></div>
+    <div class="hero-top">
+      <div class="hero-brand"><span class="logo">T-TRACK</span><span class="hero-date">${esc(tpcLabel(T, pr))}</span></div>
+      <button class="avatar-btn" data-a="tab" data-tab="voce" aria-label="${esc(t('yourProfile'))}">${initial ? esc(initial) : ICON.user}</button>
+    </div>
+    <div class="hero-main">
+      <span class="eyebrow-w">${esc(t('tpcLevel'))}</span>
+      <div class="hero-num"><span class="num-xl num-range">${esc(fmtRange(tm.range(n)))}</span><span class="num-unit">${esc(t('unit_' + S.unit))}</span></div>
+      <span class="hero-status">${esc(t('phs_' + ph))}</span>
+    </div>
+  </header>`;
+
+  const took = !!T.taken[todayKey()];
+  const days = clamp(pr.day, 1, T.weeks * 7);
+  const med = pr.pending || pr.done ? '' : `<section class="card med">
+    <div class="med-t"><h2>${esc(t('tpcMedTitle'))}</h2><p>${esc(cap1(medNames(T)))} · ${esc(fmtTime(atTime(dayStart(n), T.time)))}</p></div>
+    <button class="${took ? 'btn-o wide med-ok' : 'btn'}" data-a="tpcTake" aria-pressed="${took}">${took ? esc(t('tpcTaken')) + ' · ' + esc(t('tpcUndo')) : esc(t('tpcTake'))}</button>
+    <div class="med-f"><span>${esc(t('tpcDays', { a: tpcTakenN(T), b: days }))}</span>${C.PUSH_API && !S.push.enabled ? `<button class="lnk" data-a="sheet" data-s="reminders">${esc(t('tpcRemind'))}</button>` : ''}</div>
+  </section>`;
+  const ended = pr.done ? `<section class="card med"><div class="med-t"><h2>${esc(t('tpcEndT', { n: T.weeks }))}</h2><p>${esc(t('tpcEndX'))}</p></div><button class="btn" data-a="newExam">${esc(t('tpcAddExam'))}</button></section>` : '';
+
+  const serm = T.meds.some((k) => k !== 'other');
+  const warns = [T.meds.includes('clomiphene') ? 'warn_eye_clo' : serm ? 'warn_eye' : '', serm ? 'warn_clot' : '', T.meds.includes('other') ? 'warn_other' : '', 'warn_mood'].filter(Boolean);
+  const rows = tpcWeeks(T, tm).map((w) => {
+    const cur = !pr.pending && !pr.done && w.n === pr.week;
+    return `<li class="${cur ? 'cur' : w.n < pr.week || pr.done ? 'past' : ''}" ${cur ? 'aria-current="step"' : ''}><b>${esc(t('tpcW', { n: w.n }))}</b><span>${esc(t('phs_' + w.phase))}${cur ? ` <em>${esc(t('tpcNow'))}</em>` : ''}</span><i>${esc(fmtRange(w.range))}</i></li>`;
+  }).join('');
+
+  return `${hero}
+  <div class="pad stack">
+    ${ended}${med}
+    <section class="stack-s"><h2>${esc(t('ph_' + ph))}</h2><p class="tpc-p">${esc(t('pht_' + ph, { n: Math.max(0, daysBetween(tm.last, n)) }))}</p></section>
+    <section class="stack-s"><h2>${esc(t('tpcFeel'))}</h2><ul class="feel">${t('fe_' + ph).split('|').map((x) => `<li>${esc(x)}</li>`).join('')}</ul><p class="micro">${esc(t('tpcFeelNote'))}</p></section>
+    <section class="stack-s"><div class="h-row"><h2>${esc(t('howAreYou'))}</h2><span class="eyebrow">${esc(done4 ? t('savedToday') : t('tenSeconds'))}</span></div>${checkinRows(ck)}</section>
+    <section class="stack-s"><h2>${esc(t('tpcWarn'))}</h2><ul class="warns">${warns.map((k) => { const [a, ...r] = t(k).split(': '); return `<li><b>${esc(a)}</b><span>${esc(cap1(r.join(': ')))}</span></li>`; }).join('')}</ul></section>
+    <section class="stack-s"><div class="h-row"><h2>${esc(t('tpcPath'))}</h2><span class="eyebrow">${esc(t('unit_' + S.unit))}</span></div><ol class="card weeks">${rows}</ol>
+      <p class="micro">${esc(tm.exam ? t('tpcWithExam', { date: dateShort(parseYmd(tm.exam.date)) }) : t('tpcNoExam'))}</p>
+      ${pr.done ? '' : `<button class="btn-o wide" data-a="newExam">${esc(t('tpcAddExam'))}</button>`}
+      <p class="micro">${esc(t('tpcBasis'))} ${esc(t('notAdvice'))}</p></section>
+  </div>`;
+}
+
+const tpcDraft = () => {
+  const T = S.tpc, ld = lastDone();
+  return T ? { meds: [...T.meds], other: T.other || '', start: T.start, weeks: T.weeks, last: T.last, time: T.time }
+    : { meds: [], other: '', start: todayKey(), weeks: 6, last: ld ? ymd(ld.t) : '', time: '09:00' };
+};
+function tpcSheetBody(d) {
+  return `${S.tpc ? '' : `<p class="sub">${esc(t('tpcIntro'))}</p>`}<div class="stack-m">
+    <div class="fld"><span>${esc(t('tpcMeds'))}</span><div class="chips">${TPC_MEDS.map((k) => `<button type="button" class="chip ${d.meds.includes(k) ? 'on' : ''}" data-a="tpcMed" data-v="${k}" aria-pressed="${d.meds.includes(k)}">${esc(t('med_' + k))}</button>`).join('')}</div><small class="micro">${esc(t('tpcMedsHint'))}</small></div>
+    ${d.meds.includes('other') ? `<label class="fld"><span>${esc(t('medOtherName'))}</span><input data-f="t.other" value="${esc(d.other)}" maxlength="40" autocomplete="off"></label>` : ''}
+    <div class="fld"><span>${esc(t('tpcWeeksL'))}</span><div class="stepper"><button type="button" data-a="tpcWk" data-v="-1" aria-label="${esc(t('tpcLess'))}" ${d.weeks <= 1 ? 'disabled' : ''}>−</button><b aria-live="polite">${esc(tpcWeeksText(d.weeks))}</b><button type="button" data-a="tpcWk" data-v="1" aria-label="${esc(t('tpcMore'))}" ${d.weeks >= 26 ? 'disabled' : ''}>+</button></div></div>
+    <label class="fld"><span>${esc(t('tpcStart'))}</span><input type="date" data-f="t.start" value="${esc(d.start)}"></label>
+    <label class="fld"><span>${esc(t('tpcLast'))}</span><input type="date" data-f="t.last" value="${esc(d.last)}" max="${todayKey()}"></label>
+    <label class="fld"><span>${esc(t('tpcTime'))}</span><input type="time" data-f="t.time" value="${esc(d.time)}"></label>
+  </div>`;
+}
+function saveTpc() {
+  const d = ui.sheet.tpc;
+  if (!d.meds.length) { toast(t('tpcNeedMed')); return; }
+  if (d.meds.includes('other') && !d.other.trim()) { toast(t('tpcNeedName')); return; }
+  if (!d.start || !d.last || d.last > todayKey()) { toast(t('tpcNeedDates')); return; }
+  if (d.last >= d.start) { toast(t('tpcLastAfter')); return; }
+  const was = S.tpc;
+  S.tpc = { meds: TPC_MEDS.filter((k) => d.meds.includes(k)), other: d.meds.includes('other') ? d.other.trim() : '', start: d.start, weeks: d.weeks, last: d.last, time: d.time || '09:00', taken: was ? was.taken : {} };
+  persist(); invalidate(); pushSyncSoon();
+  if (was) { ui.sheet = null; render(); toast(t('saved')); } else { go('hoje'); toast(t('tpcOnOk')); }
+}
+
 function viewHoje() {
+  if (S.tpc && S.protocol) return viewHojeTpc();
   const m = model();
   const n = new Date();
   const st = m && m.hasData ? status(m, now()) : null;
@@ -228,7 +317,7 @@ function viewHoje() {
   }
   const examRow = `<button class="row-img" data-a="tab" data-tab="exames"><img src="img/exame.jpg" alt=""><span class="row-txt"><b>${esc(t('bloodTest'))}</b><small>${esc(exInfo ? (exInfo.overdue && exInfo.days <= 0 ? t('examNow') : exInfo.days <= 14 ? t('inDays', { n: exInfo.days }) : t('inWeeks', { n: Math.round(exInfo.days / 7) })) + '  |  ' + t('collectAtValley') : t('examFirst'))}</small></span>${ICON.chev}</button>`;
 
-  const rows = METRICS.map((k) => `<div class="ck-row"><span class="ck-label">${esc(t('m_' + k))}</span><div class="segs">${[1, 2, 3, 4, 5].map((i) => `<button class="seg ${ck[k] >= i ? 'on' : ''}" data-a="checkin" data-m="${k}" data-v="${i}" aria-label="${esc(t('m_' + k) + ' ' + t('noteOf', { n: i }))}" aria-pressed="${ck[k] === i}"></button>`).join('')}</div></div>`).join('');
+  const rows = checkinRows(ck);
   const done4 = METRICS.every((k) => ck[k]);
 
   let pattern;
@@ -267,7 +356,7 @@ function viewDoses() {
   const ms = monthStats(new Date(mDate.getFullYear(), mDate.getMonth(), 1).getTime());
   const segs = Math.min(ms.total, 31);
   const sg = Array.from({ length: segs }, (_, i) => `<i class="${i < ms.done ? 'on' : ''}"></i>`).join('');
-  const slot = S.protocol ? nextSlot(S.protocol, S.doses, now()) : null;
+  const slot = S.protocol && !S.tpc ? nextSlot(S.protocol, S.doses, now()) : null;
   const dUntil = slot ? Math.max(0, daysBetween(now(), slot.t)) : null;
   const pct = onTimePct();
   const stre = streakInfo();
@@ -304,7 +393,8 @@ function viewDoses() {
   }).join('');
 
   return `<div class="pad stack top-pad">
-    <div class="title-row"><h1>${esc(t('tabDoses'))}</h1><button class="btn-sm" data-a="openDose">+ ${esc(t('register'))}</button></div>
+    <div class="title-row"><h1>${esc(t('tabDoses'))}</h1>${S.tpc ? '' : `<button class="btn-sm" data-a="openDose">+ ${esc(t('register'))}</button>`}</div>
+    ${S.tpc ? `<div class="mute-box">${esc(t('tpcDoses'))}</div>` : ''}
     ${empty ? `<div class="card empty"><p>${esc(t('noProtocol'))}</p></div>` : `
     <div class="card sum">
       <div class="sum-head"><b>${esc(monthName(mDate.getMonth()))}</b><span>${esc(t('dosesOf', { a: ms.done, b: ms.total }))}</span></div>
@@ -365,7 +455,8 @@ function viewExames() {
   const last = exams[exams.length - 1];
   const lastT = totals[totals.length - 1];
   let next;
-  if (nx) {
+  if (S.tpc) next = `<div class="next-ex"><div><b>${esc(t('tpcExamTitle'))}</b><small>${esc(t('tpcExamHint'))}</small></div></div>`;
+  else if (nx) {
     const dd = new Date(nx.day);
     next = `<div class="next-ex"><div class="date-tile"><b>${dd.getDate()}</b><small>${esc(monthShort(dd.getMonth()).toUpperCase())}</small></div><div><b>${esc(t('nextCollect', { d: dateLong(nx.day, true) }))}</b><small>${esc(t('collectHint'))}</small></div><button class="ex-weeks" data-a="sheet" data-s="examWeeks">${esc(t('everyWeeks', { n: S.examEveryWeeks }))}</button></div>`;
   } else next = `<div class="next-ex"><div class="date-tile"><b>?</b><small>${esc(t('examShort'))}</small></div><div><b>${esc(t('noExamYet'))}</b><small>${esc(t('noExamHint'))}</small></div></div>`;
@@ -449,6 +540,7 @@ function viewVoce() {
     ${bl}
     <section class="stack-s"><div class="h-row"><h2>${esc(t('yourProtocol'))}</h2><button class="lnk" data-a="sheet" data-s="protocol">${esc(t('edit'))}</button></div><div class="card list kvs">${protocolRows()}</div></section>
     <section class="stack-s"><h2>${esc(t('settings'))}</h2><div class="card list">
+      <button class="set-row" data-a="sheet" data-s="tpc"><b>${esc(t('tpcMode'))}</b><span>${esc(S.tpc ? tpcLabel(S.tpc, tpcProgress(S.tpc, now())).replace(/^\w+ · /, '') : t('tpcOff'))}</span>${ICON.chev}</button>
       <button class="set-row" data-a="report"><b>${esc(t('doctorReport'))}</b><span>PDF</span>${ICON.chev}</button>
       ${pushRow()}
       <button class="set-row" data-a="sheet" data-s="lang"><b>${esc(t('language'))}</b><span>${esc(LANG === 'pt' ? 'Português' : 'English')}</span>${ICON.chev}</button>
@@ -465,6 +557,7 @@ function viewVoce() {
 // ---------- tela Hora da dose ----------
 function openDose(idEdit) {
   if (!S.protocol) { ui.tab = 'voce'; toast(t('noProtocol')); render(); return; }
+  if (S.tpc) { go('hoje'); return; }
   const slot = nextSlot(S.protocol, S.doses, now());
   const sites = sitesForRoute(S.protocol.route);
   ui.dose = { slotT: slot.t, site: suggestedSite(sites), allSites: false, more: false, mg: S.protocol.doseMg ? String(S.protocol.doseMg) : '', ml: '', date: ymd(now()), time: fmtTimeInput(now()) };
@@ -566,6 +659,7 @@ function viewReport() {
       <header class="rep-h"><span class="logo-d">T-TRACK</span><span>${esc(t('reportTitle'))}${patients ? ' · ' + patients : ''}<br><small>${esc(dateShort(n, true))} · ${esc(ui.reportWeeks ? t('lastWeeks', { n: ui.reportWeeks }) : t('allTime'))}</small></span></header>
       <h3>${esc(t('yourProtocol'))}</h3>
       ${p ? `<div class="rep-kv">${protocolRows()}</div>` : `<p>${esc(t('noProtocol'))}</p>`}
+      ${[...(S.tpc ? [S.tpc] : []), ...S.tpcPast].map((T) => `<h3>${esc(t('tpcRep'))}</h3><p class="rep-p">${esc(t('tpcRepLine', { m: cap1(medNames(T)), d: dateShort(parseYmd(T.start), true), n: T.weeks, l: dateShort(parseYmd(T.last), true), a: tpcTakenN(T) }))}</p>`).join('')}
       ${S.baseline.total != null || S.baseline.min != null ? `<p class="rep-p"><b>${esc(t('yourBaseline'))}:</b> ${S.baseline.total != null ? esc(fmtLevel(S.baseline.total, S.unit, true)) : '–'}${S.baseline.min != null && S.baseline.max != null ? ' · ' + esc(t('agreedRange')) + ': ' + esc(fmtLevel(S.baseline.min, S.unit, false) + '–' + fmtLevel(S.baseline.max, S.unit, true)) : ''}</p>` : ''}
       ${m && m.hasData ? `<h3>${esc(t('estimatedCurve'))}</h3>${curveSvg(m, { back, fwd: 14, w: 520, h: 170 })}<p class="rep-note">${esc(m.calibrated ? t('disclaimerCal', { date: dateShort(parseYmd(m.calibExam.date)) }) : t('disclaimerRel'))} ${esc(t('curveReportKey'))}</p>` : ''}
       <h3>${esc(t('checkinAvg'))}</h3>
@@ -682,6 +776,12 @@ function sheetHtml() {
       title = t('yourProtocol');
       body = fieldsDrug(d) + '<div class="sp"></div>' + fieldsSchedule(d, false);
       foot = `<button class="btn" data-a="saveProtocol">${esc(t('save'))}</button>`; break;
+    case 'tpc':
+      title = t('tpcMode'); body = tpcSheetBody(sh.tpc);
+      foot = `<button class="btn" data-a="saveTpc">${esc(S.tpc ? t('save') : t('tpcOn'))}</button>${S.tpc ? `<button class="btn-o wide danger" data-a="sheet" data-s="tpcStop">${esc(t('tpcStop'))}</button>` : ''}`; break;
+    case 'tpcStop':
+      title = t('tpcStopTitle'); body = `<p class="sub">${esc(t('tpcStopText'))}</p>`;
+      foot = `<button class="btn danger-f" data-a="tpcStopGo">${esc(t('tpcStop'))}</button><button class="btn-o wide" data-a="closeSheet">${esc(t('cancel'))}</button>`; break;
     case 'baseline':
       title = t('yourBaseline');
       body = `<p class="sub">${esc(t('onb4Sub'))}</p><div class="stack-m"><label class="fld"><span>${esc(t('totalBefore'))} (${esc(t('unit_' + S.unit))})</span><input inputmode="decimal" data-f="bTotal" value="${esc(d.bTotal)}"></label>
@@ -754,7 +854,7 @@ function remindersBody() {
   else if (!('serviceWorker' in navigator) || !('PushManager' in window)) info = `<div class="mute-box">${esc(t('pushUnsupported'))}</div>`;
   else if (typeof Notification !== 'undefined' && Notification.permission === 'denied') info = `<div class="mute-box">${esc(t('pushDenied'))}</div>`;
   const can = !info;
-  return `<p class="sub">${esc(t('pushInfo'))}</p>${p ? `<div class="kvs card list"><div class="kv"><span>${esc(t('reminderTime'))}</span><input type="time" class="rem-time" data-f="remTime" value="${esc(p.time)}" aria-label="${esc(t('reminderTime'))}"></div><div class="kv"><span>${esc(t('frequency'))}</span><b>${esc(freqLabel(p.freq))}</b></div></div><p class="micro">${esc(t('pushEditHint'))}</p>` : ''}
+  return `<p class="sub">${esc(t(S.tpc ? 'pushInfoTpc' : 'pushInfo'))}</p>${p ? `<div class="kvs card list"><div class="kv"><span>${esc(t('reminderTime'))}</span><input type="time" class="rem-time" data-f="remTime" value="${esc(S.tpc ? S.tpc.time : p.time)}" aria-label="${esc(t('reminderTime'))}"></div><div class="kv"><span>${esc(t('frequency'))}</span><b>${esc(S.tpc ? t('f_daily') : freqLabel(p.freq))}</b></div></div><p class="micro">${esc(t(S.tpc ? 'pushHintTpc' : 'pushEditHint'))}</p>` : ''}
     <div class="stack-m">${info}${can ? (S.push.enabled ? `<button class="btn-o wide" data-a="pushOff">${esc(t('pushDisable'))}</button>` : `<button class="btn" data-a="pushOn">${esc(t('pushEnable'))}</button>`) : ''}</div>
     <p class="micro">${esc(t('pushPrivacy'))}</p>`;
 }
@@ -765,6 +865,7 @@ function b64urlToU8(s) {
 }
 function pushSchedule() {
   const p = S.protocol;
+  if (S.tpc) return { tz: Intl.DateTimeFormat().resolvedOptions().timeZone, time: S.tpc.time, rule: { type: 'every', n: 1, from: S.tpc.start }, eve: false, kind: 'med', until: ymd(tpcProgress(S.tpc, now()).end) };
   const slot = nextSlot(p, S.doses, now());
   const rule = p.freq.type === 'days' ? { type: 'days', days: p.freq.days } : { type: 'every', n: p.freq.n, from: ymd(slot.t) };
   return { tz: Intl.DateTimeFormat().resolvedOptions().timeZone, time: p.time, rule, eve: !!p.eveBefore };
@@ -837,6 +938,8 @@ function readDraftField(el) {
   if (f.startsWith('d.')) { ui.dose[f.slice(2)] = val; if (f === 'd.mg') liveDose(); return; }
   if (f === 'reportWeeks') { ui.reportWeeks = Number(val); render(); return; }
   if (f === 'nameField') { ui._name = val; return; }
+  if (f.startsWith('t.')) { if (ui.sheet && ui.sheet.tpc) ui.sheet.tpc[f.slice(2)] = val; return; }
+  if (f === 'remTime' && S.tpc) { if (val) { S.tpc.time = val; persist(); pushSyncSoon(); } return; }
   if (f === 'remTime') { if (S.protocol && val) { S.protocol.time = val; persist(); invalidate(); pushSyncSoon(); } return; }
   if (f === 'onbEveryN' || f === 'onbLastDate') { if (d) d[f === 'onbEveryN' ? 'everyN' : 'lastDate'] = val; return; }
   if (f.startsWith('e.')) { ui.sheet.dose[f.slice(2)] = val; return; }
@@ -970,9 +1073,15 @@ function onClick(e) {
       ui.sheet = { type: s };
       if (s === 'protocol') ui.draft = draftFromProtocol();
       if (s === 'baseline') ui.draft = S.protocol ? draftFromProtocol() : newDraft();
-      ui._name = S.name;
+      if (s === 'tpc') ui.sheet.tpc = tpcDraft();
+      ui._name = S.name; ui._sheetScroll = 0;
       render(); break;
     }
+    case 'tpcTake': { const k = todayKey(); if (S.tpc.taken[k]) delete S.tpc.taken[k]; else S.tpc.taken[k] = true; persist(); render(); break; }
+    case 'tpcMed': { const d = ui.sheet.tpc; d.meds = d.meds.includes(v) ? d.meds.filter((x) => x !== v) : [...d.meds, v]; ui._sheetScroll = $('.sheet-b').scrollTop; render(); break; }
+    case 'tpcWk': { const d = ui.sheet.tpc; d.weeks = clamp(d.weeks + Number(v), 1, 26); ui._sheetScroll = $('.sheet-b').scrollTop; render(); break; }
+    case 'saveTpc': saveTpc(); break;
+    case 'tpcStopGo': S.tpcPast.unshift(S.tpc); S.tpc = null; persist(); invalidate(); if (S.push.enabled) pushOff(); go('hoje'); toast(t('tpcStopOk')); break;
     case 'closeSheet': ui.sheet = null; render(); break;
     case 'freqMode': {
       const d = ui.draft; d.freqMode = v;
@@ -1084,12 +1193,13 @@ function onFile(e) {
 }
 
 function route() {
+  if (location.hash === '#med' && S.onboarded) { history.replaceState(null, '', location.pathname + location.search); go('hoje'); return; }
   if (location.hash === '#dose' && S.onboarded && S.protocol) { ui.sheet = null; openDose(); }
 }
 
 // ---------- início ----------
 async function boot() {
-  if (isDemo) { const { fillDemo } = await import('./demo.js'); S = fillDemo(S); const qlang = new URLSearchParams(location.search).get('lang'); if (qlang) S.lang = qlang; setLang(resolveLang(S.lang)); }
+  if (isDemo) { const { fillDemo } = await import('./demo.js'); S = fillDemo(S, isDemoTpc); const qlang = new URLSearchParams(location.search).get('lang'); if (qlang) S.lang = qlang; setLang(resolveLang(S.lang)); }
   if (!S.onboarded) ui.draft = newDraft();
   const app = $('#app');
   app.addEventListener('click', onClick);
@@ -1109,7 +1219,7 @@ function registerSw() {
   let reloaded = false;
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !reloaded) { reloaded = true; location.reload(); } });
   navigator.serviceWorker.addEventListener('message', (e) => {
-    if (e.data && e.data.type === 'go') { const h = String(e.data.url || '').split('#')[1]; if (h === 'dose') { location.hash = '#dose'; route(); } }
+    if (e.data && e.data.type === 'go') { const h = String(e.data.url || '').split('#')[1]; if (h === 'dose' || h === 'med') { location.hash = '#' + h; route(); } }
   });
   navigator.serviceWorker.register('sw.js').then((reg) => {
     document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => {}); });

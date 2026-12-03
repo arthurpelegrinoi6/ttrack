@@ -1,9 +1,22 @@
 // Modo demonstração (abra com ?demo=1): dados de exemplo para ver o app cheio.
 // Cipionato 100 mg/semana em 2 aplicações de 50 mg (dom e qua), frasco de 200 mg/mL, 6 semanas de doses e check-ins, 2 exames.
-import { DAY, dayStart, addDays, atTime, ymd, esterParams, bateman } from './pk.js';
+import { DAY, dayStart, addDays, atTime, ymd, parseYmd, esterParams, bateman } from './pk.js';
 import { defaults, uid } from './store.js';
 
-export function fillDemo(base) {
+// exemplo em TPC: última aplicação há 30 dias, remédio há 16 dias (semana 3 de 6)
+function toTpc(S) {
+  const now = Date.now(), off = 30;
+  const lastDay = Math.max(...S.doses.map((d) => dayStart(d.t)));
+  const shift = Math.round((addDays(dayStart(now), -off) - lastDay) / DAY);
+  S.doses.forEach((d) => { d.t = addDays(d.t, shift); if (d.planned) d.planned = addDays(d.planned, shift); });
+  S.exams.forEach((e) => { e.date = ymd(addDays(parseYmd(e.date), shift)); });
+  const taken = {};
+  for (let k = 16; k >= 1; k--) if (k !== 9) taken[ymd(addDays(dayStart(now), -k))] = true;
+  S.tpc = { meds: ['clomiphene'], other: '', start: ymd(addDays(dayStart(now), -16)), weeks: 6, last: ymd(addDays(dayStart(now), -off)), time: '09:00', taken };
+  return S;
+}
+
+export function fillDemo(base, tpc) {
   const S = defaults();
   S.lang = base.lang;
   S.unit = base.unit || 'ng';
@@ -45,5 +58,5 @@ export function fillDemo(base) {
   const ex2 = ymd(lastSlots.length ? addDays(lastSlots[0], 0) : addDays(dayStart(now), -8));
   S.exams.push({ id: uid(), date: ex1, total: { v: 470, min: 264, max: 916 }, free: { v: 9.8, unit: 'ng/dL', min: 5, max: 21 }, e2: { v: 24, unit: 'pg/mL', min: 10, max: 40 }, hct: { v: 46, unit: '%', min: 40, max: 50 }, psa: { v: 0.8, unit: 'ng/mL', min: null, max: 4 } });
   S.exams.push({ id: uid(), date: ex2, total: { v: 680, min: 264, max: 916 }, free: { v: 14.6, unit: 'ng/dL', min: 5, max: 21 }, e2: { v: 31, unit: 'pg/mL', min: 10, max: 40 }, hct: { v: 48, unit: '%', min: 40, max: 50 }, psa: { v: 0.8, unit: 'ng/mL', min: null, max: 4 } });
-  return S;
+  return tpc ? toTpc(S) : S;
 }

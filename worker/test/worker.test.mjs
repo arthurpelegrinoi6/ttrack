@@ -26,6 +26,16 @@ test('aviso da noite anterior às 20h', () => {
   assert.equal(dueNow(s, at('2026-12-01T23:01:00Z')).kind, 'eve'); // terça 20:01 SP
   assert.equal(dueNow(s, at('2026-12-02T23:01:00Z')), null);       // quarta 20:01: quinta não é dia
 });
+test('remédio da TPC: todo dia, do início até o último dia', () => {
+  const s = { tz: 'America/Sao_Paulo', time: '09:00', eve: false, kind: 'med', until: '2026-12-10', rule: { type: 'every', n: 1, from: '2026-12-03' } };
+  assert.equal(validSchedule(s), true);
+  assert.equal(dueNow(s, at('2026-12-02T12:01:00Z')), null);
+  assert.equal(dueNow(s, at('2026-12-03T12:01:00Z')).kind, 'med');
+  assert.equal(dueNow(s, at('2026-12-10T12:01:00Z')).kind, 'med');
+  assert.equal(dueNow(s, at('2026-12-11T12:01:00Z')), null);
+  assert.equal(validSchedule({ ...s, kind: 'x' }), false);
+  assert.equal(validSchedule({ ...s, until: 'amanhã' }), false);
+});
 test('agenda inválida é recusada', () => {
   assert.equal(validSchedule({ tz: 'Nada/Existe', time: '07:30', rule: { type: 'days', days: [1] } }), false);
   assert.equal(validSchedule({ tz: 'UTC', time: '25:00', rule: { type: 'days', days: [1] } }), false);

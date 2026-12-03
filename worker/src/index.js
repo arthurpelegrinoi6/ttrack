@@ -82,7 +82,7 @@ export async function runCron(env, nowMs = Date.now(), send = sendPush) {
         if (!due || rec.lastSent === due.key) return;
         const text = TEXTS[rec.lang] || TEXTS.en;
         let status;
-        try { status = await send(rec.subscription, { title: 'T-Track', body: text[due.kind], tag: 'dose', url: './#dose' }, vapid); } catch (e) { status = 0; }
+        try { status = await send(rec.subscription, { title: 'T-Track', body: text[due.kind], tag: 'dose', url: due.kind === 'med' ? './#med' : './#dose' }, vapid); } catch (e) { status = 0; }
         if (status === 404 || status === 410) { await env.SUBS.delete(name); removed++; return; }
         if (status >= 200 && status < 300) { rec.lastSent = due.key; await env.SUBS.put(name, JSON.stringify(rec), { metadata: meta(rec) }); sent++; }
       }));
